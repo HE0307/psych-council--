@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>心理圆桌</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<style>
+:root {
+  --bg: #0f1115;
+  --panel: #171a21;
+  --panel2: #1c2029;
+  --line: #2a2f3a;
+  --text: #e8eaed;
+  --muted: #9aa0a6;
+  --user: #2d3b5c;
+  --moderator: #262b35;
+  --accent: #4f6ef7;
+  --danger: #e06c75;
+  --gold: #e3b341;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 15px; line-height: 1.65;
+}
+/* ===== 三栏布局：竖排功能栏 / 侧栏面板 / 主聊天区 ===== */
+.shell { display: flex; height: 100vh; overflow: hidden; }
+.rail {
+  width: 64px; flex: none; background: #12151b; border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 14px 0; overflow-y: auto; z-index: 30;
+}
+.rail-brand {
+  width: 38px; height: 38px; border-radius: 11px; margin-bottom: 10px;
+  background: linear-gradient(135deg, #4f6ef7, #8b7cf6);
+  display: grid; place-items: center; font-weight: 700; font-size: 17px; color: #fff;
+  flex: none;
+}
+.rail-btn {
+  width: 46px; min-height: 48px; flex: none; border: 1px solid transparent;
+  background: transparent; color: var(--muted); border-radius: 10px;
+  cursor: pointer; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 2px; padding: 5px 2px; transition: background .15s, color .15s;
+}
+.rail-btn:hover { background: #1c212b; color: var(--text); }
+.rail-btn.active { background: #20283a; border-color: #3a4a6b; color: #cfe0ff; }
+.rail-btn .ico { font-size: 18px; line-height: 1; }
+.rail-btn .lbl { font-size: 9px; white-space: nowrap; }
+.rail-spacer { flex: 1; min-height: 8px; }
+.sidebar {
+  width: 320px; flex: none; background: var(--panel); border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; z-index: 20; transition: margin-left .2s ease;
+}
+.sidebar.collapsed { margin-left: -320px; }
+.side-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 16px 12px; border-bottom: 1px solid var(--line); flex: none;
+}
+.side-head h2 { font-size: 15px; margin: 0; font-weight: 600; }
+.side-head .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.icon-btn {
+  background: transparent; border: none; color: var(--muted);
+  font-size: 20px; cursor: pointer; line-height: 1; padding: 0 4px;
+}
+.icon-btn:hover { color: var(--text); }
+.side-body { flex: 1; overflow-y: auto; padding: 12px; }
+.side-panel { display: none; }
+.side-panel.show { display: block; }
+.side-foot {
+  padding: 10px 14px; border-top: 1px solid var(--line);
+  font-size: 11px; color: var(--muted); text-align: center; flex: none;
+}
+.btn {
+  font-size: 13px; padding: 9px 12px; border-radius: 9px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--panel2); color: var(--text);
+}
+.btn:hover { border-color: #465777; }
+.btn.primary { background: #1b2230; border-color: #465777; color: #cfe0ff; }
+.btn.primary:hover { border-color: #6b82b0; color: #fff; }
+.btn.block { width: 100%; }
+.btn.danger:hover { color: var(--danger); border-color: var(--danger); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+/* 话题列表 */
+.topic {
+  padding: 10px; border-radius: 9px; margin-bottom: 6px; cursor: pointer;
+  border: 1px solid transparent;
+}
+.topic:hover { background: #1e222b; }
+.topic.active { background: #20283a; border-color: #3a4a6b; }
+.topic-title { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topic-meta { font-size: 11px; color: var(--muted); margin-top: 3px; display: flex; gap: 8px; }
+.topic-actions { display: none; gap: 6px; margin-top: 7px; }
+.topic:hover .topic-actions, .topic.active .topic-actions { display: flex; }
+.topic-actions button {
+  font-size: 11px; padding: 2px 8px; border-radius: 6px; cursor: pointer;
+  background: transparent; border: 1px solid var(--line); color: var(--muted);
+}
+.topic-actions button:hover { color: var(--text); border-color: #465777; }
+.topic-actions button.del:hover { color: var(--danger); border-color: var(--danger); }
+/* 角色选择 */
+.group-block { margin-bottom: 16px; }
+.group-title {
+  font-size: 12px; color: var(--text); font-weight: 600;
+  display: flex; align-items: center; gap: 7px; margin-bottom: 3px;
+}
+.group-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.group-desc { font-size: 11px; color: var(--muted); margin-bottom: 7px; }
+.role-item {
+  display: flex; align-items: flex-start; gap: 9px; padding: 8px 9px;
+  border: 1px solid var(--line); border-radius: 9px; margin-bottom: 5px;
+  cursor: pointer; background: var(--panel2);
+}
+.role-item:hover { border-color: #465777; }
+.role-item.on { border-color: var(--accent); background: #1d2740; }
+.role-check {
+  width: 17px; height: 17px; flex: none; border-radius: 5px; margin-top: 2px;
+  border: 1px solid var(--line); display: grid; place-items: center;
+  font-size: 11px; color: transparent;
+}
+.role-item.on .role-check { background: var(--accent); border-color: var(--accent); color: #fff; }
+.role-info { flex: 1; min-width: 0; }
+.role-name { font-size: 13px; font-weight: 600; }
+.role-name small { font-size: 10px; color: var(--muted); font-weight: 400; margin-left: 5px; }
+.role-line { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.5; }
+.role-count { font-size: 11px; color: var(--muted); margin: 4px 0 10px; }
+.role-count.warn { color: #e8a54b; }
+/* 烈度 */
+.seg { display: flex; flex-direction: column; gap: 7px; }
+.seg button {
+  text-align: left; padding: 11px 12px; border-radius: 10px; cursor: pointer;
+  background: var(--panel2); border: 1px solid var(--line); color: var(--text);
+}
+.seg button.on { border-color: var(--accent); background: #1d2740; }
+.seg button b { display: block; font-size: 13px; }
+.seg button span { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+/* 金句 */
+.quote-card {
+  background: var(--panel2); border: 1px solid var(--line);
+  border-left: 3px solid var(--gold); border-radius: 9px;
+  padding: 10px 12px; margin-bottom: 8px;
+}
+.quote-who { font-size: 11px; color: var(--gold); margin-bottom: 4px; display: flex; justify-content: space-between; }
+.quote-text { font-size: 13px; line-height: 1.6; }
+.quote-topic { font-size: 10px; color: var(--muted); margin-top: 6px; }
+.quote-del { cursor: pointer; color: var(--muted); }
+.quote-del:hover { color: var(--danger); }
+/* 主区 */
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px 12px; border-bottom: 1px solid var(--line); flex: none;
+}
+header h1 { font-size: 17px; font-weight: 600; margin: 0; }
+header p { margin: 2px 0 0; color: var(--muted); font-size: 11px; }
+.badge {
+  font-size: 12px; padding: 4px 10px; border-radius: 999px;
+  background: var(--panel); border: 1px solid var(--line); color: var(--muted);
+}
+.chat { flex: 1; overflow-y: auto; padding: 20px; }
+.notice {
+  text-align: center; color: var(--muted); font-size: 12px;
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 10px; padding: 8px 12px; margin: 0 auto 20px; max-width: 560px;
+}
+.msg { display: flex; gap: 10px; margin-bottom: 18px; align-items: flex-start; }
+.msg.user { flex-direction: row-reverse; }
+.avatar {
+  width: 34px; height: 34px; flex: none; border-radius: 50%;
+  display: grid; place-items: center; font-size: 13px; font-weight: 600;
+  background: var(--line); color: var(--text);
+}
+.msg.user .avatar { background: var(--user); }
+.msg.safety .avatar { background: var(--danger); color: #1a1011; }
+.body { max-width: 78%; }
+.name { font-size: 12px; color: var(--muted); margin: 0 0 4px 2px; }
+.msg.user .name { text-align: right; margin-right: 2px; }
+.bubble {
+  padding: 10px 14px; border-radius: 12px; background: var(--panel);
+  border: 1px solid var(--line); border-top-left-radius: 4px;
+  white-space: pre-wrap; word-break: break-word; position: relative;
+}
+.msg.user .bubble { background: var(--user); border-top-left-radius: 12px; border-top-right-radius: 4px; }
+.msg.moderator .bubble, .msg.summary .bubble { background: var(--moderator); color: var(--muted); }
+.msg.status .bubble { background: transparent; border-style: dashed; color: var(--muted); }
+.msg.safety .bubble { background: #3a2023; border-color: var(--danger); }
+.quote-btn {
+  position: absolute; top: 4px; right: 6px; font-size: 11px;
+  background: transparent; border: none; color: var(--muted);
+  cursor: pointer; opacity: 0; padding: 2px 5px; border-radius: 5px;
+}
+.bubble:hover .quote-btn { opacity: 1; }
+.quote-btn:hover { color: var(--gold); background: #2a2f3a; }
+.quote-btn.done { color: var(--gold); opacity: 1; }
+footer { border-top: 1px solid var(--line); padding: 12px 20px 16px; background: var(--bg); flex: none; }
+.material {
+  display: none; align-items: center; gap: 9px; margin-bottom: 10px;
+  padding: 8px 12px; border-radius: 9px; background: #1b2230;
+  border: 1px solid #32415e; font-size: 12px; color: #b9c6e0;
+}
+.material.show { display: flex; }
+.material .file { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.material .count { color: var(--muted); white-space: nowrap; }
+.chip {
+  font-size: 11px; padding: 3px 9px; border-radius: 999px; cursor: pointer;
+  background: transparent; border: 1px solid #465777; color: #b9c6e0;
+}
+.chip:hover { color: #fff; border-color: #6b82b0; }
+.mentions { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.mentions button {
+  font-size: 12px; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+  background: var(--panel); border: 1px solid var(--line); color: var(--muted);
+}
+.mentions button:hover { color: var(--text); border-color: #3d4452; }
+.composer { display: flex; gap: 10px; align-items: flex-end; }
+textarea {
+  flex: 1; resize: none; max-height: 140px; padding: 10px 12px;
+  border-radius: 10px; border: 1px solid var(--line); background: var(--panel);
+  color: var(--text); font: inherit; outline: none;
+}
+textarea:focus { border-color: #4a5364; }
+button.send {
+  padding: 10px 18px; border-radius: 10px; border: none; cursor: pointer;
+  background: var(--accent); color: #fff; font-weight: 600;
+}
+button.send:disabled { opacity: .45; cursor: not-allowed; }
+button.continue-btn {
+  padding: 10px 14px; border-radius: 10px; cursor: pointer; white-space: nowrap;
+  background: var(--panel); border: 1px solid var(--line); color: var(--text); font-weight: 600;
+}
+button.continue-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+button.continue-btn:disabled { opacity: .45; cursor: not-allowed; }
+.hint { font-size: 11px; color: var(--muted); margin-top: 6px; }
+@media (max-width: 900px) {
+  .sidebar { position: fixed; top: 0; left: 64px; bottom: 0; box-shadow: 12px 0 40px rgba(0,0,0,.4); }
+  .main { margin-left: 0; }
+}
+@media (max-width: 600px) {
+  .rail { width: 54px; }
+  .rail-btn { width: 42px; }
+  .rail-btn .lbl { font-size: 8px; }
+  .sidebar { left: 54px; width: min(300px, calc(100vw - 54px)); }
+  .sidebar.collapsed { margin-left: calc(-1 * min(300px, calc(100vw - 54px))); }
+  header { padding: 12px 14px 10px; }
+  .chat { padding: 14px; }
+  footer { padding: 10px 14px 14px; }
+  .body { max-width: 86%; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <!-- 竖排功能栏 -->
+  <nav class="rail" id="rail">
+    <div class="rail-brand" title="心理圆桌">心</div>
+    <button class="rail-btn active" data-panel="topics" title="对话记录">
+      <span class="ico">▤</span><span class="lbl">记录</span>
+    </button>
+    <button class="rail-btn" id="railNew" title="新话题">
+      <span class="ico">＋</span><span class="lbl">新话题</span>
+    </button>
+    <button class="rail-btn" data-panel="roles" title="选择角色">
+      <span class="ico">◈</span><span class="lbl">选人</span>
+    </button>
+    <button class="rail-btn" data-panel="intensity" title="交锋烈度">
+      <span class="ico">⚡</span><span class="lbl">烈度</span>
+    </button>
+    <button class="rail-btn" data-panel="quotes" title="金句收藏">
+      <span class="ico">★</span><span class="lbl">金句</span>
+    </button>
+    <button class="rail-btn" id="railQuestion" title="灵魂拷问">
+      <span class="ico">?</span><span class="lbl">拷问</span>
+    </button>
+    <button class="rail-btn" id="railUpload" title="上传 PDF 素材">
+      <span class="ico">↥</span><span class="lbl">素材</span>
+    </button>
+    <button class="rail-btn" id="railExport" title="导出对话 PDF">
+      <span class="ico">↧</span><span class="lbl">导出</span>
+    </button>
+    <div class="rail-spacer"></div>
+    <button class="rail-btn" id="railPeople" title="人物介绍">
+      <span class="ico">ⓘ</span><span class="lbl">人物</span>
+    </button>
+  </nav>
+
+  <!-- 侧栏面板（默认展开，显示对话记录） -->
+  <aside class="sidebar" id="sidebar">
+    <div class="side-head">
+      <div>
+        <h2 id="sideTitle">对话记录</h2>
+        <div class="sub" id="sideSub">每段对话独立保存</div>
+      </div>
+      <button class="icon-btn" id="sideClose" title="收起">×</button>
+    </div>
+    <div class="side-body">
+      <div class="side-panel show" id="panel-topics">
+        <button class="btn primary block" id="newTopicBtn">＋ 新建话题</button>
+        <div id="topicList" style="margin-top:12px"></div>
+      </div>
+      <div class="side-panel" id="panel-roles">
+        <div class="role-count" id="roleCount"></div>
+        <div id="roleGroups"></div>
+        <button class="btn primary block" id="applyRoles" style="margin-top:10px" disabled>用这个阵容开新话题</button>
+      </div>
+      <div class="side-panel" id="panel-intensity">
+        <div class="seg" id="intensityList"></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:12px;line-height:1.6">
+          烈度只改变语气强度，不改变各自的理论立场。切换后从下一轮生效。
+        </div>
+      </div>
+      <div class="side-panel" id="panel-quotes">
+        <button class="btn primary block" id="exportQuotes" disabled>导出金句卡 PDF</button>
+        <div id="quoteList" style="margin-top:12px"></div>
+      </div>
+    </div>
+    <div class="side-foot">记录只保存在本机浏览器 · 话题互不干扰</div>
+  </aside>
+
+  <!-- 主聊天区 -->
+  <main class="main">
+    <header>
+      <div>
+        <h1>心理圆桌</h1>
+        <p id="castLine">弗洛伊德 · 荣格 · 阿德勒</p>
+      </div>
+      <span id="modeBadge" class="badge">连接中…</span>
+    </header>
+    <div class="chat" id="chat">
+      <div class="notice">角色扮演式思辨，不构成心理诊断或治疗。</div>
+    </div>
+    <footer>
+      <div id="materialBar" class="material">
+        <span class="count">PDF</span>
+        <span id="materialName" class="file"></span>
+        <span id="materialChars" class="count"></span>
+        <button id="clearMaterialBtn" class="chip">移除</button>
+      </div>
+      <div class="mentions" id="mentions"></div>
+      <div class="composer">
+        <textarea id="input" rows="1" placeholder="说点什么……"></textarea>
+        <button id="continueBtn" class="continue-btn" title="让角色接住上一句继续辩，不用重新提问">继续 ↻</button>
+        <button id="sendBtn" class="send">发送</button>
+      </div>
+      <div class="hint">Enter 发送 · Shift + Enter 换行 · 「继续」让大师们接着上一句往下辩 · 点开侧栏可换人、调烈度、收金句</div>
+    </footer>
+  </main>
+</div>
+<input type="file" id="fileInput" accept="application/pdf,.pdf" hidden>
+
+<script>
+const NAMES = { freud:'弗洛伊德', jung:'荣格', adler:'阿德勒', zhuangzi:'庄子', zen:'禅师',
+  wangyangming:'王阳明', lacan:'拉康', klein:'克莱因', horney:'霍妮',
+  milgram:'米尔格拉姆', zimbardo:'津巴多', arendt:'阿伦特', STOP:'安全闸门' };
+const chat = document.getElementById('chat');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('sendBtn');
+const continueBtn = document.getElementById('continueBtn');
+const modeBadge = document.getElementById('modeBadge');
+const sidebar = document.getElementById('sidebar');
+
+// 发布版网关要求每个请求都带 sharecode；本地访问时这段为空，不影响开发。
+function apiUrl(path) {
+  const q = location.search;
+  if (!q) return path;
+  return path + (path.includes('?') ? '&' + q.slice(1) : q);
+}
+
+const TOPICS_KEY = 'council_topics';
+const QUOTES_KEY = 'council_quotes';
+let sessionId = localStorage.getItem('council_session') || crypto.randomUUID();
+let topics = loadTopics();
+let quotes = loadQuotes();
+let roleData = null;
+let pickedRoles = [];
+let currentIntensity = 'sharp';
+let streaming = false;
+let statusEl = null;
+let currentBubble = null;
+let currentSpeaker = null;
+
+function loadTopics() {
+  try { const a = JSON.parse(localStorage.getItem(TOPICS_KEY) || '[]'); return Array.isArray(a) ? a : []; }
+  catch (e) { return []; }
+}
+function saveTopics() {
+  try { localStorage.setItem(TOPICS_KEY, JSON.stringify(topics)); }
+  catch (e) { addBubble('safety', '错误', '本地存储写入失败，对话可能不会被保存。'); }
+}
+function loadQuotes() {
+  try { const a = JSON.parse(localStorage.getItem(QUOTES_KEY) || '[]'); return Array.isArray(a) ? a : []; }
+  catch (e) { return []; }
+}
+function saveQuotes() { localStorage.setItem(QUOTES_KEY, JSON.stringify(quotes)); }
+function currentTopic() { return topics.find(t => t.id === sessionId); }
+function fmtTime(ts) {
+  const d = new Date(ts);
+  return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+function titleFromState(state) {
+  const first = (state?.messages || []).find(m => m.kind === 'user');
+  return first ? first.content.replace(/\s+/g,' ').slice(0,26) : '新话题';
+}
+function ensureTopic(state) {
+  let t = currentTopic();
+  if (!t) {
+    t = { id: sessionId, title:'新话题', created_at:Date.now(), updated_at:Date.now(), state:null };
+    topics.unshift(t);
+  }
+  if (state) {
+    t.state = state;
+    t.updated_at = Date.now();
+    if (t.title === '新话题') t.title = titleFromState(state);
+    const cast = (state.speakers || []).map(s => NAMES[s] || s).join(' · ');
+    if (cast) document.getElementById('castLine').textContent = cast;
+  }
+  saveTopics();
+  return t;
+}
+function scroll() { chat.scrollTop = chat.scrollHeight; }
+
+function addBubble(cls, label, text) {
+  const row = document.createElement('div');
+  row.className = 'msg ' + cls;
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  avatar.textContent = label.slice(0, 1);
+  const body = document.createElement('div');
+  body.className = 'body';
+  const name = document.createElement('div');
+  name.className = 'name';
+  name.textContent = label;
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = text;
+  body.append(name, bubble);
+  row.append(avatar, body);
+  chat.append(row);
+  scroll();
+  return bubble;
+}
+function addQuoteButton(bubble, speaker, text) {
+  const btn = document.createElement('button');
+  btn.className = 'quote-btn';
+  btn.textContent = '★ 收藏';
+  btn.title = '收藏为金句';
+  const already = quotes.some(q => q.text === text);
+  if (already) { btn.textContent = '★ 已收藏'; btn.classList.add('done'); }
+  btn.addEventListener('click', () => {
+    if (quotes.some(q => q.text === text)) return;
+    quotes.unshift({ id: crypto.randomUUID(), speaker, text,
+      topic: currentTopic()?.title || '新话题', created_at: Date.now() });
+    saveQuotes();
+    btn.textContent = '★ 已收藏'; btn.classList.add('done');
+    renderQuotes();
+  });
+  bubble.appendChild(btn);
+}
+function autoResize() {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 140) + 'px';
+}
+
+function handle(event, data) {
+  switch (event) {
+    case 'status':
+      statusEl = addBubble('status', '主持人', data.message); break;
+    case 'moderator':
+      if (statusEl) { statusEl.closest('.msg').remove(); statusEl = null; }
+      addBubble('moderator', '主持人', data.continuing
+        ? `继续交锋 · ${NAMES[data.speaker]||data.speaker}接话（${data.angle}）`
+        : `本轮由 ${NAMES[data.speaker]||data.speaker} 先说（${data.angle}）`); break;
+    case 'agent_start':
+      currentSpeaker = data.speaker;
+      currentBubble = addBubble('agent ' + data.speaker, NAMES[data.speaker]||data.speaker, ''); break;
+    case 'agent_delta':
+      if (currentBubble) currentBubble.textContent += data.delta;
+      scroll(); break;
+    case 'agent_end':
+      if (currentBubble) {
+        const quoteText = currentBubble.textContent;
+        currentBubble.textContent = quoteText;
+        addQuoteButton(currentBubble, currentSpeaker, quoteText);
+      }
+      currentBubble = null; currentSpeaker = null; break;
+    case 'summary_start':
+      currentBubble = addBubble('summary', '主持人', ''); break;
+    case 'summary_delta':
+      if (currentBubble) currentBubble.textContent += data.delta;
+      scroll(); break;
+    case 'summary_end':
+      currentBubble = null; break;
+    case 'safety': addBubble('safety', '安全闸门', data.reply); break;
+    case 'limit': addBubble('moderator', '提示', data.message); break;
+    case 'error': addBubble('safety', '错误', data.message); break;
+    case 'done':
+      streaming = false; sendBtn.disabled = false; continueBtn.disabled = false; input.focus();
+      if (data.state) { ensureTopic(data.state); renderTopics(); }
+      break;
+  }
+}
+
+// 消费一条 SSE 流并交给 handle 渲染；before 在开流前执行（如插入用户气泡）。
+async function runStream(url, body, before) {
+  streaming = true; sendBtn.disabled = true; continueBtn.disabled = true;
+  if (before) before();
+  try {
+    const res = await fetch(apiUrl(url), {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(body)
+    });
+    if (!res.body) throw new Error('服务器没有返回响应流');
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream:true });
+      const parts = buffer.split('\n\n');
+      buffer = parts.pop();
+      for (const part of parts) {
+        let event = 'message', raw = '';
+        for (const line of part.split('\n')) {
+          if (line.startsWith('event:')) event = line.slice(6).trim();
+          if (line.startsWith('data:')) raw = line.slice(5).trim();
+        }
+        if (!raw) continue;
+        try { handle(event, JSON.parse(raw)); } catch (e) { console.error(e); }
+      }
+    }
+  } catch (e) {
+    addBubble('safety', '错误', String(e));
+    streaming = false; sendBtn.disabled = false; continueBtn.disabled = false;
+  }
+}
+
+async function send() {
+  const text = input.value.trim();
+  if (!text || streaming) return;
+  input.value = ''; autoResize();
+  const t = currentTopic();
+  await runStream('/api/chat',
+    { session_id: sessionId, text,
+      speakers: t?.state?.speakers, intensity: currentIntensity },
+    () => addBubble('user', '你', text));
+}
+
+async function sendContinue() {
+  if (streaming) return;
+  await runStream('/api/continue', { session_id: sessionId });
+}
+
+// ===== 侧栏面板切换 =====
+const PANEL_META = {
+  topics: ['对话记录', '每段对话独立保存'],
+  roles: ['选择角色', '任意挑 2–4 位同场辩论'],
+  intensity: ['交锋烈度', '控制辩论的火药味'],
+  quotes: ['金句收藏', '把精彩发言留下来'],
+};
+function openPanel(name) {
+  document.querySelectorAll('.side-panel').forEach(p => p.classList.remove('show'));
+  document.getElementById('panel-' + name)?.classList.add('show');
+  document.querySelectorAll('.rail-btn[data-panel]').forEach(b => b.classList.toggle('active', b.dataset.panel === name));
+  document.getElementById('sideTitle').textContent = PANEL_META[name]?.[0] || '';
+  document.getElementById('sideSub').textContent = PANEL_META[name]?.[1] || '';
+  sidebar.classList.remove('collapsed');
+  if (name === 'topics') renderTopics();
+  if (name === 'roles') renderRoles();
+  if (name === 'intensity') renderIntensity();
+  if (name === 'quotes') renderQuotes();
+}
+document.querySelectorAll('.rail-btn[data-panel]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (sidebar.classList.contains('collapsed') || !btn.classList.contains('active')) openPanel(btn.dataset.panel);
+    else sidebar.classList.add('collapsed');
+  });
+});
+document.getElementById('sideClose').addEventListener('click', () => sidebar.classList.add('collapsed'));
+
+// ===== 话题目录 =====
+function renderTopics() {
+  const box = document.getElementById('topicList');
+  box.innerHTML = '';
+  if (!topics.length) {
+    box.innerHTML = '<div class="topic-meta" style="padding:12px">还没有话题，点上方按钮新建。</div>';
+    return;
+  }
+  const sorted = topics.slice().sort((a,b) => (b.updated_at||0)-(a.updated_at||0));
+  for (const t of sorted) {
+    const row = document.createElement('div');
+    row.className = 'topic' + (t.id === sessionId ? ' active' : '');
+    const main = document.createElement('div');
+    main.innerHTML = `<div class="topic-title"></div><div class="topic-meta"><span>${t.state?.turn||0} 轮</span><span>${fmtTime(t.updated_at||t.created_at||Date.now())}</span></div>`;
+    main.querySelector('.topic-title').textContent = t.title || '新话题';
+    main.addEventListener('click', () => switchTopic(t.id));
+    const actions = document.createElement('div');
+    actions.className = 'topic-actions';
+    const rename = document.createElement('button');
+    rename.textContent = '重命名';
+    rename.addEventListener('click', () => renameTopic(t.id));
+    const del = document.createElement('button');
+    del.className = 'del'; del.textContent = '删除';
+    del.addEventListener('click', () => deleteTopic(t.id));
+    actions.append(rename, del);
+    row.append(main, actions);
+    box.appendChild(row);
+  }
+}
+async function restoreServer(sid, state) {
+  if (state) {
+    await fetch(apiUrl('/api/restore'), { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ session_id:sid, state }) });
+  } else {
+    await fetch(apiUrl('/api/reset'), { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ session_id:sid }) });
+  }
+}
+function renderState(state) {
+  chat.innerHTML = '<div class="notice">角色扮演式思辨，不构成心理诊断或治疗。</div>';
+  if (!state) return;
+  for (const m of (state.messages || [])) {
+    let bubble;
+    if (m.kind === 'user') bubble = addBubble('user', '你', m.content);
+    else if (m.kind === 'summary') bubble = addBubble('summary', '主持人', m.content);
+    else if (m.kind === 'agent') bubble = addBubble('agent '+m.speaker, NAMES[m.speaker]||m.speaker, m.content);
+    if (bubble && m.kind === 'agent') addQuoteButton(bubble, m.speaker, m.content);
+  }
+  if (state.material_name) showMaterial(state.material_name, (state.material||'').length);
+  else hideMaterial();
+  const cast = (state.speakers||[]).map(s => NAMES[s]||s).join(' · ');
+  if (cast) document.getElementById('castLine').textContent = cast;
+  currentIntensity = state.intensity || 'sharp';
+  // 面板勾选状态跟随当前话题阵容，避免切换话题后勾选与实际对不上。
+  if (state.speakers?.length) {
+    pickedRoles = state.speakers.slice(0, roleData?.max_roles || 4);
+    renderRoles();
+  }
+  renderMentions();
+  scroll();
+}
+async function switchTopic(id) {
+  if (streaming || id === sessionId) { return; }
+  sessionId = id;
+  localStorage.setItem('council_session', id);
+  const t = currentTopic();
+  try { await restoreServer(id, t?.state); } catch (e) { console.error(e); }
+  renderState(t?.state || null);
+  renderTopics();
+}
+async function newTopic(state) {
+  if (streaming) return;
+  // 新话题沿用当前选中的阵容与烈度；角色面板改阵容时也会传显式 state。
+  const cast = (state?.speakers || pickedRoles || roleData?.defaults || ['freud','jung','adler']).slice(0, 4);
+  const fresh = state || {
+    speakers: cast, intensity: currentIntensity, messages: [], turn: 0,
+    tokens_used: 0, last_speaker: null, stopped: false, material: '', material_name: ''
+  };
+  const id = crypto.randomUUID();
+  const entry = { id, title:'新话题', created_at:Date.now(), updated_at:Date.now(), state: fresh };
+  topics.unshift(entry);
+  sessionId = id;
+  localStorage.setItem('council_session', id);
+  saveTopics();
+  try { await restoreServer(id, fresh); } catch (e) { console.error(e); }
+  renderState(fresh);
+  renderTopics();
+  input.focus();
+}
+function renameTopic(id) {
+  const t = topics.find(x => x.id === id);
+  if (!t) return;
+  const name = window.prompt('给这个话题起个名字：', t.title || '');
+  if (name && name.trim()) { t.title = name.trim().slice(0,40); saveTopics(); renderTopics(); }
+}
+async function deleteTopic(id) {
+  const t = topics.find(x => x.id === id);
+  if (!t) return;
+  const wasActive = id === sessionId;
+  if (wasActive && streaming) return;
+  if (!window.confirm(`删除话题「${t.title||'新话题'}」？此操作不可撤销。`)) return;
+  topics = topics.filter(x => x.id !== id);
+  saveTopics();
+  try { await fetch(apiUrl('/api/reset'), { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ session_id:id }) }); } catch (e) {}
+  if (wasActive) {
+    if (topics.length) await switchTopic(topics[0].id);
+    else await newTopic();
+  } else renderTopics();
+}
+document.getElementById('newTopicBtn').addEventListener('click', () => newTopic());
+document.getElementById('railNew').addEventListener('click', () => newTopic());
+
+// ===== 角色选择 =====
+async function loadRoles() {
+  try {
+    const r = await fetch(apiUrl('/api/roles'));
+    roleData = await r.json();
+    pickedRoles = (currentTopic()?.state?.speakers || roleData.defaults).slice(0, roleData.max_roles);
+    renderRoles();
+  } catch (e) { console.error(e); }
+}
+function renderRoles() {
+  if (!roleData) return;
+  const box = document.getElementById('roleGroups');
+  box.innerHTML = '';
+  const byId = Object.fromEntries(roleData.roles.map(r => [r.id, r]));
+  for (const g of roleData.groups) {
+    const block = document.createElement('div');
+    block.className = 'group-block';
+    const title = document.createElement('div');
+    title.className = 'group-title';
+    title.innerHTML = `<span class="group-dot" style="background:${g.color}"></span>${g.name}`;
+    const desc = document.createElement('div');
+    desc.className = 'group-desc'; desc.textContent = g.desc;
+    block.append(title, desc);
+    for (const rid of g.roles) {
+      const r = byId[rid]; if (!r) continue;
+      const on = pickedRoles.includes(rid);
+      const item = document.createElement('div');
+      item.className = 'role-item' + (on ? ' on' : '');
+      item.innerHTML = `<div class="role-check">✓</div><div class="role-info">
+        <div class="role-name">${r.name}<small>${r.latin || ''}</small></div>
+        <div class="role-line">${r.title || ''}</div></div>`;
+      item.addEventListener('click', () => toggleRole(rid));
+      block.appendChild(item);
+    }
+    box.appendChild(block);
+  }
+  const apply = document.getElementById('applyRoles');
+  apply.disabled = pickedRoles.length < roleData.min_roles || pickedRoles.length > roleData.max_roles;
+  apply.textContent = `用这 ${pickedRoles.length} 位开新话题（${roleData.min_roles}–${roleData.max_roles} 位）`;
+  const rc = document.getElementById('roleCount');
+  rc.classList.remove('warn');
+  rc.textContent = pickedRoles.length < roleData.min_roles
+    ? `已选 ${pickedRoles.length} 位，再选 ${roleData.min_roles - pickedRoles.length} 位就能开新话题。`
+    : `已选 ${pickedRoles.length} / ${roleData.max_roles} 位。换阵容会开启新话题，旧话题保留。`;
+}
+let roleHintTimer = null;
+function flashRoleHint(msg) {
+  const el = document.getElementById('roleCount');
+  el.textContent = msg;
+  el.classList.add('warn');
+  clearTimeout(roleHintTimer);
+  roleHintTimer = setTimeout(() => { el.classList.remove('warn'); renderRoles(); }, 2200);
+}
+function toggleRole(rid) {
+  if (pickedRoles.includes(rid)) {
+    // 取消永远生效：想换人时可以先清空再重选，人数只在「开新话题」时校验。
+    pickedRoles = pickedRoles.filter(x => x !== rid);
+  } else {
+    if (pickedRoles.length >= roleData.max_roles) {
+      flashRoleHint(`最多同时 ${roleData.max_roles} 位角色，先取消一位再加。`);
+      return;
+    }
+    pickedRoles.push(rid);
+  }
+  renderRoles();
+}
+document.getElementById('applyRoles').addEventListener('click', async () => {
+  if (pickedRoles.length < roleData.min_roles) return;
+  await newTopic({ speakers: pickedRoles, intensity: currentIntensity, messages: [], turn:0,
+    tokens_used:0, last_speaker:null, stopped:false, material:'', material_name:'' });
+  openPanel('topics');
+});
+
+// ===== 烈度 =====
+const INTENSITY_META = {
+  gentle: ['温和探讨', '先真诚理解，再提出不同看法；锋芒收敛但立场不变'],
+  sharp:  ['锐利交锋', '直接指出对方论证漏洞，一贯的攻击性'],
+  fire:   ['火花四溅', '最激烈的最终辩论，用最锋利的比喻直击要害'],
+};
+function renderIntensity() {
+  const box = document.getElementById('intensityList');
+  box.innerHTML = '';
+  for (const key of ['gentle','sharp','fire']) {
+    const b = document.createElement('button');
+    b.className = key === currentIntensity ? 'on' : '';
+    b.innerHTML = `<b>${INTENSITY_META[key][0]}</b><span>${INTENSITY_META[key][1]}</span>`;
+    b.addEventListener('click', async () => {
+      currentIntensity = key;
+      const t = currentTopic();
+      if (t?.state) {
+        t.state.intensity = key;
+        saveTopics();
+        try { await restoreServer(sessionId, t.state); } catch (e) {}
+      }
+      renderIntensity();
+    });
+    box.appendChild(b);
+  }
+}
+
+// ===== 灵魂拷问 =====
+document.getElementById('railQuestion').addEventListener('click', async () => {
+  try {
+    const r = await fetch(apiUrl('/api/question'));
+    const d = await r.json();
+    input.value = d.question;
+    input.focus(); autoResize();
+    sidebar.classList.add('collapsed');
+  } catch (e) { addBubble('safety','错误','拷问生成器暂时不可用'); }
+});
+
+// ===== 金句收藏 =====
+function renderQuotes() {
+  const box = document.getElementById('quoteList');
+  box.innerHTML = '';
+  document.getElementById('exportQuotes').disabled = quotes.length === 0;
+  if (!quotes.length) { box.innerHTML = '<div class="topic-meta" style="padding:12px">还没有收藏。把鼠标移到发言上，点「★ 收藏」。</div>'; return; }
+  for (const q of quotes) {
+    const card = document.createElement('div');
+    card.className = 'quote-card';
+    card.innerHTML = `<div class="quote-who"><span>${NAMES[q.speaker]||q.speaker||'主持人'}</span><span class="quote-del">✕</span></div>
+      <div class="quote-text"></div><div class="quote-topic"></div>`;
+    card.querySelector('.quote-text').textContent = q.text;
+    card.querySelector('.quote-topic').textContent = q.topic || '';
+    card.querySelector('.quote-del').addEventListener('click', () => {
+      quotes = quotes.filter(x => x.id !== q.id); saveQuotes(); renderQuotes();
+    });
+    box.appendChild(card);
+  }
+}
+document.getElementById('exportQuotes').addEventListener('click', async () => {
+  try {
+    const res = await fetch(apiUrl('/api/export-quotes'), {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ quotes })
+    });
+    if (!res.ok) throw new Error('导出失败');
+    const blob = await res.blob();
+    const u = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = u; a.download = 'psych-council-quotes.pdf'; a.click();
+    URL.revokeObjectURL(u);
+  } catch (e) { addBubble('safety','错误',e.message||String(e)); }
+});
+
+// ===== 素材上传 / 导出 / 人物页 =====
+const fileInput = document.getElementById('fileInput');
+const materialBar = document.getElementById('materialBar');
+const materialName = document.getElementById('materialName');
+const materialChars = document.getElementById('materialChars');
+function showMaterial(name, chars) {
+  materialName.textContent = name;
+  materialChars.textContent = chars + ' 字';
+  materialBar.classList.add('show');
+}
+function hideMaterial() { materialBar.classList.remove('show'); }
+
+document.getElementById('railUpload').addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', async () => {
+  const file = fileInput.files[0]; if (!file) return;
+  const btn = document.getElementById('railUpload');
+  btn.style.opacity = '.5';
+  try {
+    const fd = new FormData();
+    fd.append('file', file); fd.append('session_id', sessionId);
+    const res = await fetch(apiUrl('/api/upload'), { method:'POST', body:fd });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || '上传失败');
+    showMaterial(d.name, d.chars);
+    if (d.state) { ensureTopic(d.state); renderTopics(); }
+    addBubble('status','主持人',`已载入素材《${d.name}》（${d.chars} 字），接下来的讨论会参考它。`);
+  } catch (e) { addBubble('safety','错误', e.message||String(e)); }
+  finally { btn.style.opacity = ''; fileInput.value = ''; }
+});
+document.getElementById('clearMaterialBtn').addEventListener('click', async () => {
+  const res = await fetch(apiUrl('/api/material/clear'), { method:'POST',
+    headers:{'Content-Type':'application/json'}, body: JSON.stringify({ session_id:sessionId }) });
+  const d = await res.json().catch(() => ({}));
+  if (d.state) { ensureTopic(d.state); renderTopics(); }
+  hideMaterial();
+  addBubble('status','主持人','已移除素材。');
+});
+document.getElementById('railExport').addEventListener('click', async () => {
+  const btn = document.getElementById('railExport'); btn.style.opacity = '.5';
+  try {
+    const url = apiUrl('/api/export?session_id=' + encodeURIComponent(sessionId));
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('导出失败');
+    const blob = await res.blob();
+    const u = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = u; a.download = 'psych-council-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '.pdf';
+    a.click(); URL.revokeObjectURL(u);
+  } catch (e) { addBubble('safety','错误',e.message||String(e)); }
+  finally { btn.style.opacity = ''; }
+});
+document.getElementById('railPeople').addEventListener('click', () => { location.href = apiUrl('/people'); });
+
+// ===== 启动 =====
+sendBtn.addEventListener('click', send);
+continueBtn.addEventListener('click', sendContinue);
+input.addEventListener('input', autoResize);
+input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+document.getElementById('mentions').addEventListener('click', e => {
+  const btn = e.target.closest('[data-mention]'); if (!btn) return;
+  input.value = (input.value + ' ' + btn.dataset.mention).trim(); input.focus(); autoResize();
+});
+function renderMentions() {
+  const box = document.getElementById('mentions'); box.innerHTML = '';
+  const cast = currentTopic()?.state?.speakers || roleData?.defaults || [];
+  for (const rid of cast) {
+    const b = document.createElement('button');
+    b.dataset.mention = '@' + (NAMES[rid]||rid) + ' 你怎么看？';
+    b.textContent = '@' + (NAMES[rid]||rid);
+    box.appendChild(b);
+  }
+}
+
+(async () => {
+  await loadRoles();
+  const t = currentTopic();
+  if (!t) { await newTopic(); }
+  else {
+    try { await restoreServer(sessionId, t.state); } catch (e) { console.error(e); }
+    renderState(t.state || null);
+    renderTopics();
+  }
+  renderMentions();
+  renderQuotes();
+  openPanel('topics');
+})();
+
+fetch(apiUrl('/api/mode')).then(r => r.json()).then(d => {
+  modeBadge.textContent = d.live ? '真实模型' : '演示模式';
+}).catch(() => { modeBadge.textContent = '未连接'; });
+</script>
+</body>
+</html>

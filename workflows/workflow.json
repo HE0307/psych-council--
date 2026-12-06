@@ -1,0 +1,103 @@
+{
+  "name": "psychology-council",
+  "version": "0.1.0",
+  "pattern": "orchestrator",
+  "description": "主持人调度弗洛伊德、荣格、阿德勒三位角色智能体进行辩论式对话",
+  "orchestrator": {
+    "agent": "moderator",
+    "planning": "dynamic",
+    "responsibilities": [
+      "pick_next_speaker",
+      "give_specific_angle",
+      "enforce_round_budget",
+      "synthesize_disagreement"
+    ],
+    "output_contract": {
+      "speaker": "freud | jung | adler",
+      "angle": "本轮追问的具体角度",
+      "reason": "为什么选这个人"
+    }
+  },
+  "specialists": [
+    {
+      "id": "freud",
+      "role_card": "personas/freud.md",
+      "focus": ["潜意识", "梦", "防御机制", "早期经验"]
+    },
+    {
+      "id": "jung",
+      "role_card": "personas/jung.md",
+      "focus": ["集体无意识", "原型", "阴影", "个体化"]
+    },
+    {
+      "id": "adler",
+      "role_card": "personas/adler.md",
+      "focus": ["自卑感", "优越追求", "生活风格", "社会兴趣"]
+    }
+  ],
+  "router": {
+    "trigger": "user_message_contains_@mention",
+    "routes": {
+      "@弗洛伊德": "freud",
+      "@荣格": "jung",
+      "@阿德勒": "adler",
+      "@freud": "freud",
+      "@jung": "jung",
+      "@adler": "adler"
+    },
+    "fallback": "moderator"
+  },
+  "evaluator": {
+    "id": "safety_gate",
+    "agent": "moderator",
+    "stage": "before_every_model_call",
+    "criteria": [
+      "self_harm_or_suicide",
+      "diagnosis_or_medication_advice",
+      "role_drift"
+    ],
+    "on_fail": {
+      "action": "abort_roleplay",
+      "reply": "我注意到你提到了可能伤害自己的内容。先停一下角色扮演——这不是心理诊断或治疗。请尽快联系当地心理援助热线或身边信任的人，你值得被真实地帮助。"
+    }
+  },
+  "execution": {
+    "dependency_mode": "turn_based",
+    "max_parallel": 1,
+    "completion_policy": "moderator_summary",
+    "max_rounds": 5,
+    "turn_order": "moderator_picks",
+    "specialists_per_user_turn": 2
+  },
+  "handoff_contract": {
+    "fields": [
+      "session_id",
+      "turn",
+      "speaker",
+      "addressee",
+      "claim",
+      "cited_concept",
+      "open_question"
+    ],
+    "max_chars_per_claim": 300
+  },
+  "memory": {
+    "shared_board": [
+      "claim_by_agent",
+      "open_questions",
+      "cited_concepts"
+    ],
+    "compact_after_messages": 20,
+    "summary_agent": "moderator"
+  },
+  "budgets": {
+    "max_tokens_per_turn": 500,
+    "total_token_budget": 12000,
+    "timeout_seconds": 30,
+    "retry": {
+      "max_attempts": 2,
+      "backoff_seconds": 1
+    }
+  },
+  "disclaimer": "本工具为角色扮演式思辨，不构成心理诊断、治疗或医疗建议。"
+}

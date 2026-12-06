@@ -1,0 +1,9 @@
+# 终端版无强制依赖；网页版需要：
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart>=0.0.9   # PDF 上传
+pypdf>=5.0                # PDF 文字提取
+reportlab>=4.0            # 对话导出 PDF（内置中文 STSong-Light 字体）
+
+# 真实模型调用用标准库 urllib 发请求，无需额外 SDK。
+# 建议 Python 3.10+（本项目在 3.13 下验证）。

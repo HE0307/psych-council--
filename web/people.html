@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>人物介绍 · 心理圆桌</title>
+<style>
+:root {
+  --bg: #0f1115; --panel: #171a21; --line: #2a2f3a;
+  --text: #e8eaed; --muted: #9aa0a6;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 15px; line-height: 1.7;
+}
+.wrap { max-width: 940px; margin: 0 auto; padding: 0 20px 60px; }
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 22px 0 18px; border-bottom: 1px solid var(--line);
+}
+header h1 { font-size: 20px; margin: 0; font-weight: 600; }
+header p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+.back {
+  font-size: 13px; padding: 7px 14px; border-radius: 9px; cursor: pointer;
+  background: var(--panel); border: 1px solid var(--line); color: var(--muted);
+  white-space: nowrap;
+}
+.back:hover { color: var(--text); border-color: #3d4452; }
+.intro {
+  color: var(--muted); font-size: 13px; line-height: 1.8;
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 12px; padding: 14px 18px; margin: 24px 0 30px;
+}
+.intro strong { color: var(--text); font-weight: 600; }
+.group-head {
+  display: flex; align-items: center; gap: 10px;
+  margin: 34px 0 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line);
+}
+.group-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.group-head h2 { font-size: 17px; margin: 0; font-weight: 600; }
+.group-head span { font-size: 12px; color: var(--muted); }
+.card {
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 16px; padding: 24px 26px; margin-bottom: 18px;
+  border-top: 3px solid var(--accent);
+}
+.head { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.avatar {
+  width: 54px; height: 54px; flex: none; border-radius: 50%;
+  display: grid; place-items: center; font-size: 20px; font-weight: 700;
+  background: var(--accent); color: var(--bg);
+}
+.head h2 { margin: 0; font-size: 19px; font-weight: 600; }
+.latin { color: var(--muted); font-size: 12px; margin: 2px 0 0; }
+.role { color: var(--accent); font-size: 13px; margin: 6px 0 0; }
+.section { margin-top: 16px; }
+.label {
+  font-size: 11px; color: var(--muted); letter-spacing: .08em;
+  text-transform: uppercase; margin-bottom: 6px;
+}
+.tags { display: flex; flex-wrap: wrap; gap: 7px; }
+.tag {
+  font-size: 12px; padding: 3px 10px; border-radius: 999px;
+  background: #20242d; border: 1px solid var(--line); color: var(--text);
+}
+p.text { margin: 0; color: #c9cdd4; font-size: 14px; }
+.quote {
+  border-left: 2px solid var(--accent); padding: 2px 0 2px 14px;
+  color: #d7dae0; font-size: 14px;
+}
+footer {
+  border-top: 1px solid var(--line); margin-top: 32px; padding-top: 18px;
+  color: var(--muted); font-size: 12px; line-height: 1.8;
+}
+@media (max-width: 600px) {
+  .card { padding: 20px 18px; }
+  .head { gap: 12px; }
+  header { flex-direction: column; align-items: flex-start; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>人物介绍</h1>
+      <p>12 位角色 · 4 个思想阵营 —— 他们究竟在吵什么</p>
+    </div>
+    <button class="back" id="backBtn">← 返回圆桌</button>
+  </header>
+
+  <div class="intro">
+    <strong>先说清楚：</strong>下面的角色与发言是<strong>基于各自理论的戏剧化呈现</strong>，不是历史原话引用。
+    圆桌里的交锋把各位学者的方法论差异放大了，目的是让思辨更好看，不代表他们的真实关系或完整学说。
+    本工具为角色扮演式思辨，不构成心理诊断、治疗或医疗建议。
+  </div>
+
+  <div id="groups"></div>
+
+  <footer>
+    人物介绍基于各角色的公开理论整理，圆桌中的具体发言为戏剧化呈现，非原话引用。<br>
+    遇到真实的心理困扰，请寻求专业心理咨询或医疗帮助。
+  </footer>
+</div>
+<script>
+  // 发布沙箱要求所有子请求继承首页的 query 参数，返回圆桌时也要带上。
+  document.getElementById('backBtn').addEventListener('click', () => {
+    location.href = '/' + location.search;
+  });
+
+  function apiUrl(path) {
+    const q = location.search;
+    if (!q) return path;
+    return path + (path.includes('?') ? '&' + q.slice(1) : q);
+  }
+
+  function section(label, content, cls) {
+    const div = document.createElement('div');
+    div.className = 'section';
+    const h = document.createElement('div');
+    h.className = 'label'; h.textContent = label;
+    const body = document.createElement('div');
+    body.className = cls || 'text';
+    body.innerHTML = content;
+    div.append(h, body);
+    return div;
+  }
+
+  function renderCard(r) {
+    const card = document.createElement('article');
+    card.className = 'card';
+    card.style.setProperty('--accent', r.color);
+    const head = document.createElement('div');
+    head.className = 'head';
+    head.innerHTML = `<div class="avatar">${r.initial || r.name.slice(0,1)}</div>
+      <div><h2>${r.full || r.name}</h2><p class="latin">${r.latin || ''}</p>
+      <p class="role">${r.title || ''}</p></div>`;
+    card.appendChild(head);
+
+    card.appendChild(section('一句话定位', `<p class="text">${r.oneLine || ''}</p>`));
+    const tags = (r.focus || []).map(f => `<span class="tag">${f}</span>`).join('');
+    card.appendChild(section('核心概念', `<div class="tags">${tags}</div>`));
+    card.appendChild(section('他怎么说', `<p class="text">${r.style || ''}</p>`));
+    card.appendChild(section('他会这样反驳', `<div class="quote">${r.attack || ''}</div>`));
+    return card;
+  }
+
+  fetch(apiUrl('/api/roles'))
+    .then(r => r.json())
+    .then(d => {
+      const box = document.getElementById('groups');
+      const byId = Object.fromEntries(d.roles.map(r => [r.id, r]));
+      for (const g of d.groups) {
+        const head = document.createElement('div');
+        head.className = 'group-head';
+        head.innerHTML = `<span class="group-dot" style="background:${g.color}"></span>
+          <h2>${g.name}</h2><span>${g.desc}</span>`;
+        box.appendChild(head);
+        for (const rid of g.roles) {
+          const r = byId[rid];
+          if (r) box.appendChild(renderCard(r));
+        }
+      }
+    })
+    .catch(() => {
+      document.getElementById('groups').innerHTML =
+        '<div class="intro">人物数据加载失败，请返回圆桌后重试。</div>';
+    });
+</script>
+</body>
+</html>
